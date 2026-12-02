@@ -344,7 +344,7 @@ public:
         int fbTarget = 0;
 
         if (totalSafeKbps > 200) {
-            if (multiStreamCb_->isChecked()) {
+            if (dualStreamCb_->isChecked()) {
                 ytTarget = std::min(ytCap, static_cast<int>(totalSafeKbps * 0.65));
                 fbTarget = std::min(fbCap, totalSafeKbps - ytTarget);
             } else {
