@@ -288,7 +288,7 @@ public:
         } else {
             measuredUploadMbps_ = 0.0;
             pendingStartAfterTest_ = false;
-            startGuardBtn_->setEnabled(true);
+            smartStartBtn_->setEnabled(true);
             AllocateSafeBitrates(0.0);
         }
     }, Qt::QueuedConnection);
