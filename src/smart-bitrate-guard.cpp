@@ -246,8 +246,24 @@ public:
         #ifdef _WIN32
     QMetaObject::invokeMethod(this, [this, payload]() {
         double mbps = measureUploadWindows(payload);
-        measuredUploadMbps_ = (mbps > 0.0 ? mbps : 0.0);
-        AllocateSafeBitrates(measuredUploadMbps_);
+        if (mbps > 0.0) {
+            measuredUploadMbps_ = mbps;
+            AllocateSafeBitrates(measuredUploadMbps_);
+            if (pendingStartAfterTest_) {
+                pendingStartAfterTest_ = false;
+                isGuarding_ = true;
+                stopGuardBtn_->setEnabled(true);
+                statusBadge_->setText("LIVE GUARDING");
+                statusBadge_->setStyleSheet("background-color: #059669; color: #ffffff; font-weight: 800; font-size: 10px; padding: 3px 7px; border-radius: 4px;");
+                if (autoStartStopCb_->isChecked() && !obs_frontend_streaming_active()) {
+                    obs_frontend_streaming_start();
+                }
+                monitorTimer_->start();
+            }
+        } else {
+            measuredUploadMbps_ = 0.0;
+            AllocateSafeBitrates(0.0);
+        }
     }, Qt::QueuedConnection);
     return;
 #endif
