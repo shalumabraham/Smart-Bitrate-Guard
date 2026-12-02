@@ -246,7 +246,8 @@ public:
         #ifdef _WIN32
     QMetaObject::invokeMethod(this, [this, payload]() {
         double mbps = measureUploadWindows(payload);
-        onSpeedMeasured(mbps > 0.0 ? mbps : 0.0);
+        measuredUploadMbps_ = (mbps > 0.0 ? mbps : 0.0);
+        AllocateSafeBitrates(measuredUploadMbps_);
     }, Qt::QueuedConnection);
     return;
 #endif
