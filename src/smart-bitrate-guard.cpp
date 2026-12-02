@@ -244,8 +244,10 @@ public:
     void OnStopClicked()
     {
         isGuarding_ = false;
+        pendingStartAfterTest_ = false;
+        isTesting_ = false;
         monitorTimer_->stop();
-        if (obs_frontend_streaming_active()) {
+        if (autoStartStopCb_->isChecked() && obs_frontend_streaming_active()) {
             obs_frontend_streaming_stop();
         }
         smartStartBtn_->setEnabled(true);
@@ -271,6 +273,7 @@ public:
         #ifdef _WIN32
     QMetaObject::invokeMethod(this, [this, payload]() {
         double mbps = measureUploadWindows(payload);
+        isTesting_ = false;
         if (mbps > 0.0) {
             measuredUploadMbps_ = mbps;
             AllocateSafeBitrates(measuredUploadMbps_);
@@ -340,8 +343,8 @@ public:
         int totalSafeKbps = static_cast<int>(uploadMbps * 1000.0 * 0.85);
         int ytCap = ytMaxSpin_->value();
         int fbCap = fbMaxSpin_->value();
-        int ytTarget = 0;
-        int fbTarget = 0;
+        int ytTarget = 6000;
+        int fbTarget = 4000;
 
         if (totalSafeKbps > 200) {
             if (dualStreamCb_->isChecked()) {
@@ -351,7 +354,14 @@ public:
                 ytTarget = std::min(ytCap, totalSafeKbps);
                 fbTarget = 0;
             }
+        } else {
+            ytTarget = std::min(ytCap, 1500);
+            fbTarget = 0;
         }
+
+        currentYtKbps_ = ytTarget;
+        currentFbKbps_ = fbTarget;
+        ApplyBitratesToOBSEncoders(currentYtKbps_, currentFbKbps_);
 
 
         speedLabel_->setText(QString(u8"📊 Upload Speed: %1 Mbps (Safe Budget: %2 kbps)")
