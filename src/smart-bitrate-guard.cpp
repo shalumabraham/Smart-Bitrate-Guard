@@ -287,6 +287,8 @@ public:
             }
         } else {
             measuredUploadMbps_ = 0.0;
+            pendingStartAfterTest_ = false;
+            startGuardBtn_->setEnabled(true);
             AllocateSafeBitrates(0.0);
         }
     }, Qt::QueuedConnection);
@@ -335,28 +337,22 @@ public:
 
     void AllocateSafeBitrates(double uploadMbps)
     {
-        int totalSafeKbps = static_cast<int>(uploadMbps * 1000.0 * 0.78); // 78% safe headroom
-        totalSafeKbps = std::max(totalSafeKbps, 800);
-
+        int totalSafeKbps = static_cast<int>(uploadMbps * 1000.0 * 0.85);
         int ytCap = ytMaxSpin_->value();
         int fbCap = fbMaxSpin_->value();
+        int ytTarget = 0;
+        int fbTarget = 0;
 
-        if (dualStreamCb_->isChecked()) {
-            // Allocate ~63% to YouTube (up to 13,500) and ~37% to Facebook (up to 8,000)
-            int targetYt = std::min(ytCap, static_cast<int>(totalSafeKbps * 0.63));
-            int targetFb = std::min(fbCap, totalSafeKbps - targetYt);
-            if (totalSafeKbps >= (ytCap + fbCap)) {
-                targetYt = ytCap;
-                targetFb = fbCap;
+        if (totalSafeKbps > 200) {
+            if (multiStreamCb_->isChecked()) {
+                ytTarget = std::min(ytCap, static_cast<int>(totalSafeKbps * 0.65));
+                fbTarget = std::min(fbCap, totalSafeKbps - ytTarget);
+            } else {
+                ytTarget = std::min(ytCap, totalSafeKbps);
+                fbTarget = 0;
             }
-            currentYtKbps_ = std::max(targetYt, 600);
-            currentFbKbps_ = std::max(targetFb, 400);
-        } else {
-            currentYtKbps_ = std::min(ytCap, totalSafeKbps);
-            currentFbKbps_ = 0;
         }
 
-        ApplyBitratesToOBSEncoders(currentYtKbps_, currentFbKbps_);
 
         speedLabel_->setText(QString(u8"📊 Upload Speed: %1 Mbps (Safe Budget: %2 kbps)")
             .arg(uploadMbps, 0, 'f', 2)
