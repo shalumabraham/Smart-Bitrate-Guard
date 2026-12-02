@@ -1,0 +1,30 @@
+name: Build and Replace Windows EXE
+on:
+  push:
+    branches: [ main ]
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and Build
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release
+      - name: Package Installer
+        run: |
+          cpack --config build/CPackConfig.cmake -G NSIS || cmake --install build --prefix package
+      - name: Upload or Replace EXE in Latest Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = gh release view --json tagName -q .tagName
+          $exe = Get-ChildItem -Recurse -Filter "*.exe" | Where-Object { $_.Name -like "*Installer*" -or $_.Name -like "*smart-bitrate-guard*" } | Select-Object -First 1 -ExpandProperty FullName
+          if ($exe) {
+            gh release upload "$tag" "$exe" --clobber
+          } else {
+            Compress-Archive -Path "package/*" -DestinationPath "smart-bitrate-guard-windows-x64.zip" -Force
+            gh release upload "$tag" "smart-bitrate-guard-windows-x64.zip" --clobber
+          }
