@@ -239,6 +239,7 @@ public:
         timer->start();
 
         QNetworkReply* reply = netManager_->post(req, payload);
+        connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&){ reply->ignoreSslErrors(); });
         connect(reply, &QNetworkReply::finished, this, [this, reply, timer, payloadSize = payload.size()]() {
             isTesting_ = false;
             qint64 elapsedMs = timer->elapsed();
