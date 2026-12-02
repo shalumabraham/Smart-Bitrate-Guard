@@ -1,3 +1,8 @@
+#ifdef _WIN32
+#include <windows.h>
+#include <winhttp.h>
+#pragma comment(lib, "winhttp.lib")
+#endif
 #include <obs-module.h>
 #include <obs-frontend-api.h>
 #include <obs.hpp>
@@ -238,7 +243,14 @@ public:
         auto* timer = new QElapsedTimer();
         timer->start();
 
-        QNetworkReply* reply = netManager_->post(req, payload);
+        #ifdef _WIN32
+    QMetaObject::invokeMethod(this, [this, payload]() {
+        double mbps = measureUploadWindows(payload);
+        onSpeedMeasured(mbps > 0.0 ? mbps : 0.0);
+    }, Qt::QueuedConnection);
+    return;
+#endif
+    QNetworkReply* reply = netManager_->post(req, payload);
         connect(reply, &QNetworkReply::sslErrors, reply, [reply](const QList<QSslError>&){ reply->ignoreSslErrors(); });
         connect(reply, &QNetworkReply::finished, this, [this, reply, timer, payloadSize = payload.size()]() {
             isTesting_ = false;
