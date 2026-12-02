@@ -32,6 +32,31 @@ OBS_DECLARE_MODULE()
 OBS_MODULE_USE_DEFAULT_LOCALE("smart-bitrate-guard", "en-US")
 OBS_MODULE_AUTHOR("Shalu Mathew Abraham")
 
+
+#ifdef _WIN32
+static double measureUploadWindows(const QByteArray& payload) {
+    HINTERNET hSession = WinHttpOpen(L"SmartBitrateGuard/1.1", WINHTTP_ACCESS_TYPE_DEFAULT_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hSession) return -1.0;
+    HINTERNET hConnect = WinHttpConnect(hSession, L"speed.cloudflare.com", INTERNET_DEFAULT_HTTPS_PORT, 0);
+    if (!hConnect) { WinHttpCloseHandle(hSession); return -1.0; }
+    HINTERNET hRequest = WinHttpOpenRequest(hConnect, L"POST", L"/__up", NULL, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE);
+    if (!hRequest) { WinHttpCloseHandle(hConnect); WinHttpCloseHandle(hSession); return -1.0; }
+    DWORD flags = SECURITY_FLAG_IGNORE_UNKNOWN_CA | SECURITY_FLAG_IGNORE_CERT_WRONG_USAGE | SECURITY_FLAG_IGNORE_CERT_CN_INVALID | SECURITY_FLAG_IGNORE_CERT_DATE_INVALID;
+    WinHttpSetOption(hRequest, WINHTTP_OPTION_SECURITY_FLAGS, &flags, sizeof(flags));
+    auto t0 = std::chrono::steady_clock::now();
+    BOOL ok = WinHttpSendRequest(hRequest, L"Content-Type: application/octet-stream\r\n", -1L, (LPVOID)payload.constData(), (DWORD)payload.size(), (DWORD)payload.size(), 0);
+    if (ok) ok = WinHttpReceiveResponse(hRequest, NULL);
+    auto t1 = std::chrono::steady_clock::now();
+    WinHttpCloseHandle(hRequest);
+    WinHttpCloseHandle(hConnect);
+    WinHttpCloseHandle(hSession);
+    if (!ok) return -1.0;
+    double sec = std::chrono::duration<double>(t1 - t0).count();
+    if (sec <= 0.001) sec = 0.001;
+    return (payload.size() * 8.0) / (sec * 1000000.0);
+}
+#endif
+
 class SmartBitrateGuardWidget : public QWidget {
     QLabel* statusBadge_ = nullptr;
     QLabel* alertBanner_ = nullptr;
